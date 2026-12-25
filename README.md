@@ -1,92 +1,103 @@
-# PersonApp - Hexagonal Architecture with Spring Boot
-Este proyecto es una aplicación de ejemplo que sigue una arquitectura hexagonal utilizando Spring Boot y Docker, con soporte para bases de datos MongoDB y MariaDB.
+# PersonApp · arquitectura hexagonal
 
-## Tabla de Contenidos
-* Requisitos Previos
-* Configuración del Ambiente
-* Compilación y Despliegue
-* Uso
-* Configuración Adicional
+![Java](https://img.shields.io/badge/Java-11-E76F00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.7-6DB33F?logo=springboot&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-10.5-003545?logo=mariadb&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-4.4-47A248?logo=mongodb&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+[![Licencia Apache 2.0](https://img.shields.io/badge/licencia-Apache%202.0-1A7F37)](LICENSE)
 
-## Requisitos Previos
-* Docker y Docker Compose deben estar instalados en tu sistema.
-* Java 11 o superior.
-* Maven para gestionar las dependencias y compilar el proyecto.
-* Git para clonar el repositorio (opcional si ya tienes el proyecto en tu máquina local).
+**Un mismo núcleo de negocio con dos entradas (API REST y consola) y dos bases de datos (MariaDB y MongoDB) que se eligen en cada petición.**
 
-## Configuración del Ambiente
-### Clonar el Repositorio:
-Primero, clona el repositorio de GitHub
-```bash
-git clone https://github.com/Jairo-Andres/personapp-hexa-spring-boot.git
-cd personapp-hexa-spring-boot
-```
-### Configuración de Bases de Datos
-Este proyecto usa MongoDB y MariaDB. La configuración está en el archivo application.properties. Docker Compose se encargará de levantar ambas bases de datos en contenedores separados.
-### Configuración de Docker Compose
-El proyecto incluye un archivo docker-compose.yml que configura y levanta los servicios de la aplicación y de las bases de datos.
+[Correrlo](#correrlo) · [API](#api) · [Autoría](#autoría) · [Informe del laboratorio (PDF)](Laboratorio%202%20Arquitectura%20de%20Software.pdf) · [English](#english)
 
-### Configuración del Archivo application.properties
-Asegúrate de que los valores en src/main/resources/application.properties coincidan con los siguientes:
-```bash
-# Configuración de Logging
-logging.level.root=INFO
-logging.file.name=logs/persona.log
+![Documentación de la API en Swagger](docs/img/swagger.webp)
 
-# Configuración de MariaDB
-spring.datasource.url=jdbc:mariadb://mariadb:3306/persona_db
-spring.datasource.username=persona_db
-spring.datasource.password=persona_db
-spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.open-in-view=false
-spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MariaDBDialect
+## Qué hace
 
-# Configuración de MongoDB
-spring.data.mongodb.authentication-database=admin
-spring.data.mongodb.username=persona_db
-spring.data.mongodb.password=persona_db
-spring.data.mongodb.database=persona_db
-spring.data.mongodb.port=27017
-spring.data.mongodb.host=mongodb
+Crea, consulta, edita y elimina personas, profesiones, teléfonos y estudios. Las reglas están en el centro y no saben si los datos llegan por HTTP o por consola, ni en qué base se guardan.
+
+```mermaid
+flowchart LR
+    R[API REST<br/>rest-input-adapter] --> PI
+    C[Consola<br/>cli-input-adapter] --> PI
+    subgraph Núcleo
+        PI([Puertos de entrada]) --> U[Casos de uso<br/>application]
+        U --> D[Entidades<br/>domain]
+        U --> PO([Puertos de salida])
+    end
+    PO --> M[(MariaDB<br/>maria-output-adapter)]
+    PO --> G[(MongoDB<br/>mongo-output-adapter)]
 ```
 
-## Compilación y Despliegue
-### Paso 1: Compilar el Proyecto:
-Primero, compila el proyecto usando Maven:
-```bash
-mvn clean install
-```
-### Paso 2: Levantar el Entorno con Docker Compose:
-Levanta los contenedores necesarios para la aplicación y las bases de datos:
-```bash
-docker-compose up -d
-```
-Esto iniciará los contenedores en segundo plano. La primera vez puede tomar algunos minutos mientras Docker descarga las imágenes.
-### Paso 3: Ejecutar el CLI de la Aplicación:
-Para interactuar con la aplicación mediante la interfaz de línea de comandos (CLI), ejecut
-```bash
-docker-compose run -it cli
-```
-Este comando abrirá una sesión de CLI interactiva para el módulo cli-input-adapter.
+| Módulo | Qué contiene |
+|---|---|
+| `domain` | Entidades: persona, profesión, teléfono y estudio |
+| `application` | Puertos y casos de uso |
+| `rest-input-adapter` | Controladores REST y documentación con Swagger |
+| `cli-input-adapter` | Menús de consola |
+| `maria-output-adapter` | Persistencia en MariaDB con Spring Data JPA |
+| `mongo-output-adapter` | Persistencia en MongoDB con Spring Data MongoDB |
+| `common` | Anotaciones, excepciones y la opción de base de datos |
 
-## Uso
-### 1. Ejecutar la aplicación:
-La aplicación estará disponible en localhost en el puerto configurado en application.properties.
-El puerto predeterminado es el 3000 para el servicio REST.
-### 2. Interacción con la aplicación:
-Puedes acceder a los endpoints de la aplicación a través de un cliente REST o directamente desde Swagger en http://localhost:3000/swagger-ui/index.html.
+## Correrlo
 
-## Configuración Adicional
-### Logs
-Los logs de la aplicación se guardan en el archivo logs/persona.log. Puedes revisar los logs para depuración o monitoreo del sistema.
+Solo necesitas Docker. La primera vez tarda unos minutos, porque descarga las imágenes y compila el proyecto.
 
-### Apagar los Contenedores
-Para detener y eliminar los contenedores cuando hayas terminado, usa:
 ```bash
-docker-compose down
+git clone https://github.com/Jairo-Andres/Lab2-Servicio-WEB-en-Hexagonal.git
+cd Lab2-Servicio-WEB-en-Hexagonal
+
+# 1. Bases de datos
+docker compose up -d mariadb mongodb
+
+# 2. Usuario de MongoDB (solo la primera vez, unos segundos después del paso 1)
+docker compose exec -T mongodb mongo < scripts/persona_ddl_mongo.js
+
+# 3. API REST, en http://localhost:3000
+docker compose up -d rest
+
+# 4. Opcional: la consola
+docker compose run --rm cli
 ```
 
-## Notas
-* Si deseas cambiar el puerto o cualquier configuración adicional, puedes modificar el archivo docker-compose.yml o application.properties.
-* En caso de errores de conexión a las bases de datos, revisa los permisos y la autenticación de MongoDB y MariaDB.
+La documentación interactiva queda en <http://localhost:3000/swagger-ui/index.html>. Las tablas de MariaDB se crean solas. Para apagar todo: `docker compose down`.
+
+## API
+
+En las rutas, `{database}` es `MARIA` o `MONGO`. Al crear, la base va en el campo `database` del cuerpo.
+
+| Recurso | Consultar | Crear | Editar | Eliminar |
+|---|---|---|---|---|
+| Persona `/api/v1/persona` | `GET /{database}` | `POST` | `PUT /{database}/{dni}` | `DELETE /{database}/{dni}` |
+| Profesión `/api/v1/profession` | `GET /{database}` | `POST` | `PUT /{database}/{id}` | `DELETE /{database}/{id}` |
+| Teléfono `/api/v1/phone` | `GET /{database}` | `POST` | `PUT /{number}` | `DELETE /{number}/{database}` |
+| Estudio `/api/v1/study` | `GET /{database}` | `POST` | `PUT /{personId}/{professionId}` | `DELETE /{database}/{personId}/{professionId}` |
+
+```bash
+curl -X POST http://localhost:3000/api/v1/persona \
+  -H 'Content-Type: application/json' \
+  -d '{"dni":"123","firstName":"Ana","lastName":"Ruiz","age":"30","sex":"F","database":"MONGO"}'
+
+curl http://localhost:3000/api/v1/persona/MONGO
+```
+
+## Autoría
+
+Laboratorio 2 de Arquitectura de Software, Pontificia Universidad Javeriana, 2024. Lo hicimos **Isabella Blanco Chaparro** y **Jairo Andrés Sierra Combariza**.
+
+Partimos de [personapp-hexa-spring-boot](https://github.com/andres-karoll/personapp-hexa-spring-boot), la plantilla del curso, que traía los módulos y el inicio de persona. Sobre ella añadimos los casos de uso, puertos y adaptadores de profesión, teléfono y estudio, el resto de operaciones de persona, los menús de consola, las rutas REST y el despliegue con Docker.
+
+## Límites conocidos
+
+- No tiene pruebas automáticas.
+- Las credenciales de las bases son de ejemplo y están en el código: sirven para el laboratorio, no para producción.
+- MongoDB arranca sin exigir autenticación, pero la aplicación sí se identifica. Por eso hace falta el paso 2.
+
+## English
+
+University lab on hexagonal architecture (ports and adapters). One business core serves two inputs, a REST API and a command-line menu, and two databases, MariaDB and MongoDB, chosen on every request.
+
+- **Stack:** Java 11, Spring Boot 2.7, Spring Data JPA and MongoDB, Swagger, Maven multi-module, Docker Compose.
+- **Team:** Isabella Blanco Chaparro and Jairo Andrés Sierra Combariza, starting from the [course template](https://github.com/andres-karoll/personapp-hexa-spring-boot).
+- **Run it:** follow the four Docker commands [above](#correrlo).
